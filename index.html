@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=no">
 <meta name="theme-color" content="#522b83">
-<title>Rainbow Sisters</title>
+<title>Rainbow Sisters — Poop Patrol</title>
 <style>
 *{box-sizing:border-box}html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#24143c;color:white;font-family:Arial,sans-serif;touch-action:none}body{display:flex;align-items:center;justify-content:center}#stage{position:relative;width:min(100vw,177.7778vh);height:min(100vh,56.25vw);overflow:hidden;background:#bcecff}canvas{width:100%;height:100%;display:block}#hud{position:absolute;inset:3% 3% auto;display:flex;justify-content:space-between;font-size:clamp(15px,2.4vw,36px);font-weight:bold;text-shadow:0 2px 4px #402455;pointer-events:none}#hint{position:absolute;bottom:2%;width:100%;text-align:center;font-size:clamp(12px,1.5vw,24px);color:#fff;text-shadow:0 2px 4px #281a48;pointer-events:none}.overlay{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;background:#29154877}.card{width:82%;max-width:780px;padding:3% 5%;border-radius:28px;background:#fff9f3f5;color:#42265f;text-align:center;box-shadow:0 12px 70px #42265f44}h1{font-size:clamp(28px,5vw,70px);margin:0 0 12px;color:#823fa0}p{font-size:clamp(14px,1.8vw,25px);line-height:1.45;margin:10px 0}.legend{display:flex;justify-content:center;gap:22px;margin:18px 0;font-weight:bold}.orb{display:inline-block;width:25px;height:25px;border-radius:50%;vertical-align:middle;background:conic-gradient(#fa497b,#ffce51,#6ae9a1,#56baff,#b57cff,#fa497b);box-shadow:inset -3px -4px 5px #0002}.fire{background:radial-gradient(circle at 35% 35%,#fff5a0,#ff9c24 40%,#eb3b36 75%)}button{border:0;border-radius:99px;background:#8444ba;color:#fff;padding:14px 36px;font-size:clamp(18px,2.4vw,32px);font-weight:bold;cursor:pointer;box-shadow:0 5px 0 #572380;margin:10px}button:hover,button:focus-visible{background:#a44ed7;outline:4px solid #ffc852}small{display:block;font-size:clamp(11px,1.3vw,18px);line-height:1.5;color:#6b577f}.hidden{display:none!important}
 </style>
@@ -17,7 +17,7 @@
 <div class="overlay" id="menu"><section class="card">
 <h1 id="title">Rainbow Sisters</h1>
 <p id="message">Two sisters. Hand in hand. One magical adventure!</p>
-<div class="legend"><span><i class="orb"></i> Collect rainbows</span><span><i class="orb fire"></i> Avoid fireballs</span><span>💩 Avoid poop!</span></div>
+<div class="legend"><span><i class="orb"></i> Collect rainbows</span><span><i class="orb fire"></i> Avoid fireballs</span><span>💩 Avoid BIG poop!</span></div>
 <p><b>LG Magic Remote:</b> point left or right to move.<br>Click <b>OK</b> to jump over low fireballs and poop!</p>
 <button id="play">Let's play!</button>
 <small>Keyboard: ← → or A / D to move · Space / ↑ / Enter to jump<br>Touch: drag to move · tap to jump · P to pause</small>
@@ -30,14 +30,14 @@ var canvas=document.getElementById('game'),ctx=canvas.getContext('2d');
 var menu=document.getElementById('menu'),play=document.getElementById('play');
 var scoreEl=document.getElementById('score'),heartsEl=document.getElementById('hearts');
 var W=1280,H=720,GROUND=610,RAINBOW=['#ff628e','#ffa64f','#ffe26a','#6ddca5','#65bfff','#b28aff'];
-var state='menu',score=0,best=0,lives=3,time=0,spawnTimer=0,poopTimer=0,invincible=0;
+var state='menu',score=0,best=0,lives=3,time=0,spawnTimer=0,poopTimer=0,poopCount=0,poopWarning=0,invincible=0;
 try{best=Number(localStorage.getItem('rainbow-sisters-best'))||0;}catch(e){}
 var player={x:640,y:0,vy:0},balls=[],particles=[],keys={},target=null,clock=0,last=0,walk=0;
 var touchStart=null,touchMoved=false,ignoreClickUntil=0,audio=null;
 function sound(freq,duration){if(!audio)return;try{var o=audio.createOscillator(),g=audio.createGain();o.type='sine';o.frequency.setValueAtTime(freq,audio.currentTime);g.gain.setValueAtTime(.055,audio.currentTime);g.gain.exponentialRampToValueAtTime(.001,audio.currentTime+duration);o.connect(g);g.connect(audio.destination);o.start();o.stop(audio.currentTime+duration);}catch(e){}}
 function unlockSound(){try{var AC=window.AudioContext||window.webkitAudioContext;if(!audio&&AC)audio=new AC();if(audio&&audio.state==='suspended')audio.resume().catch(function(){});}catch(e){}}
 function hud(){scoreEl.textContent='Rainbows: '+score;heartsEl.textContent=Array(lives+1).join('♥ ') + Array(4-lives).join('♡ ');}
-function start(){unlockSound();score=0;lives=3;time=0;spawnTimer=.8;poopTimer=5+Math.random()*5;invincible=0;player={x:640,y:0,vy:0};balls=[];particles=[];keys={};target=null;state='play';menu.classList.add('hidden');hud();}
+function start(){unlockSound();score=0;lives=3;time=0;spawnTimer=.8;poopTimer=1.2;poopCount=0;poopWarning=0;invincible=0;player={x:640,y:0,vy:0};balls=[];particles=[];keys={};target=null;state='play';menu.classList.add('hidden');hud();}
 function end(){state='over';best=Math.max(best,score);try{localStorage.setItem('rainbow-sisters-best',String(best));}catch(e){}document.getElementById('title').textContent='Better together!';document.getElementById('message').textContent='You collected '+score+' rainbow'+(score===1?'':'s')+'! Best: '+best+'. Let’s try again!';play.textContent='Play again';menu.classList.remove('hidden');target=null;keys={};}
 function jump(){unlockSound();if(state==='play'&&player.y===0){player.vy=-810;sound(390,.15);}}
 function pause(){if(state==='play'){state='paused';keys={};target=null;}else if(state==='paused'){state='play';}}
@@ -53,9 +53,9 @@ window.addEventListener('keyup',function(e){keys[e.key]=false;});
 window.addEventListener('blur',function(){if(state==='play')pause();});
 document.addEventListener('visibilitychange',function(){if(document.hidden&&state==='play')pause();});
 function burst(x,y,good,poop){for(var i=0;i<20;i++)particles.push({x:x,y:y,vx:(Math.random()-.5)*310,vy:(Math.random()-.7)*310,t:.7,max:.7,color:good?RAINBOW[i%6]:(poop?['#92603f','#c49160','#b7c77b']:['#ffb847','#ff6456','#fff0a0'])[i%3]});}
-function spawnPoop(){var low=Math.random()<.5,side=Math.random()<.5?-1:1,speed=160+Math.min(time*1.6,130);balls.push({good:false,poop:true,r:25,phase:Math.random()*Math.PI*2,low:low,x:low?(side<0?-50:W+50):100+Math.random()*(W-200),y:low?GROUND-26:-45,vx:low?-side*speed:0,vy:low?0:speed});poopTimer=7+Math.random()*6;}
+function spawnPoop(){var first=poopCount===0,low=!first&&Math.random()<.5,side=Math.random()<.5?-1:1,speed=250+Math.min(time*1.2,90);balls.push({good:false,poop:true,r:34,phase:Math.random()*Math.PI*2,low:low,x:low?(side<0?-50:W+50):(first?Math.max(100,Math.min(W-100,player.x+180)):100+Math.random()*(W-200)),y:low?GROUND-35:-45,vx:low?-side*speed:0,vy:low?0:speed});poopCount++;poopWarning=2.5;poopTimer=4+Math.random()*3;}
 function spawn(){var speed=180+Math.min(time*2.2,170),good=Math.random()<.58,side=Math.random()<.5?-1:1,low=!good&&Math.random()<.6;var b={good:good,r:good?22:25,phase:Math.random()*6.28,low:low};if(low){b.x=side<0?-50:W+50;b.y=GROUND-26;b.vx=-side*speed;b.vy=0;}else{b.x=100+Math.random()*(W-200);b.y=-40;b.vx=(Math.random()-.5)*65;b.vy=speed*(good?.75:1);}balls.push(b);spawnTimer=Math.max(.56,1.05-time*.004)+Math.random()*.32;}
-function update(dt){time+=dt;invincible=Math.max(0,invincible-dt);var oldX=player.x,dir=(keys.ArrowRight||keys.d||keys.D?1:0)-(keys.ArrowLeft||keys.a||keys.A?1:0);if(dir)player.x+=dir*440*dt;else if(target!==null){var delta=target-player.x;player.x+=Math.sign(delta)*Math.min(Math.abs(delta),560*dt);}player.x=Math.max(90,Math.min(W-90,player.x));walk+=Math.abs(player.x-oldX)*.045;
+function update(dt){time+=dt;poopWarning=Math.max(0,poopWarning-dt);invincible=Math.max(0,invincible-dt);var oldX=player.x,dir=(keys.ArrowRight||keys.d||keys.D?1:0)-(keys.ArrowLeft||keys.a||keys.A?1:0);if(dir)player.x+=dir*440*dt;else if(target!==null){var delta=target-player.x;player.x+=Math.sign(delta)*Math.min(Math.abs(delta),560*dt);}player.x=Math.max(90,Math.min(W-90,player.x));walk+=Math.abs(player.x-oldX)*.045;
 player.vy+=2050*dt;player.y+=player.vy*dt;if(player.y>0){player.y=0;player.vy=0;}
 spawnTimer-=dt;if(spawnTimer<=0)spawn();
 poopTimer-=dt;if(poopTimer<=0)spawnPoop();
@@ -81,7 +81,7 @@ line(x-22,y-67,x,y-54,'#f1bc98',9);line(x,y-54,x+22,y-67,'#f1bc98',9);ellipse(x,
 ctx.restore();}
 function drawPoop(b){
 // Hand-drawn swirls keep the hazard recognizable even on TVs without emoji fonts.
-ctx.save();ctx.translate(b.x,b.y);ctx.rotate(Math.sin(clock*3+b.phase)*.08);
+ctx.save();ctx.translate(b.x,b.y);ctx.scale(1.4,1.4);ctx.rotate(Math.sin(clock*3+b.phase)*.08);
 ctx.strokeStyle='#9daa65';ctx.lineWidth=2;ctx.globalAlpha=.6;
 for(var i=-1;i<=1;i++){var sx=i*14,drift=Math.sin(clock*3+b.phase+i)*4;ctx.beginPath();ctx.moveTo(sx,-32);ctx.bezierCurveTo(sx-9,-42,sx+9+drift,-44,sx+drift,-55);ctx.stroke();}
 ctx.globalAlpha=1;ellipse(0,14,28,13,'#754a32');ellipse(-1,2,23,13,'#895737');ellipse(1,-10,17,12,'#996640');
@@ -97,6 +97,7 @@ ellipse(190,617,520,160,'#b3dca7');ellipse(1060,620,560,135,'#96cc9e');ctx.fillS
 for(var f=0;f<27;f++){var fx=(f*151+33)%W,fy=GROUND+28+(f*37)%65;line(fx,fy,fx,fy+9,'#57975f',2);ellipse(fx,fy,4,4,['#ffdb8d','#f6a8c9','#d5b8f1'][f%3]);}
 for(var b=0;b<balls.length;b++)drawBall(balls[b]);drawSisters();
 for(var i=0;i<particles.length;i++){var p=particles[i];ctx.globalAlpha=p.t/p.max;ellipse(p.x,p.y,5,5,p.color);}ctx.globalAlpha=1;
+if(poopWarning>0&&state==='play'){ctx.fillStyle='#653d29';ctx.fillRect(W/2-235,76,470,52);ctx.fillStyle='#fff4c9';ctx.textAlign='center';ctx.font='bold 27px Arial';ctx.fillText('POOP INCOMING! Dodge or jump!',W/2,111);}
 if(state==='paused'){ctx.fillStyle='#29154899';ctx.fillRect(0,0,W,H);ctx.fillStyle='white';ctx.textAlign='center';ctx.font='bold 64px Arial';ctx.fillText('Taking a little break',W/2,320);ctx.font='28px Arial';ctx.fillText('Click / OK / Space to continue',W/2,380);}}
 function frame(ts){var dt=Math.min((ts-last)/1000||0,.035);last=ts;clock+=dt;if(state==='play')update(dt);draw();requestAnimationFrame(frame);}hud();requestAnimationFrame(frame);
 })();
