@@ -1,6 +1,6 @@
 # Rainbow Sisters
 
-A cheerful browser game about two sisters holding hands: collect rainbow balls, dodge fireballs, and jump together!
+A cheerful browser game about two sisters holding hands: collect rainbow balls, dodge fireballs and occasional poop, and jump together!
 
 ## Play
 
@@ -11,7 +11,7 @@ https://jimmysigwid.github.io/rainbow-sisters/
 - **Touch:** drag to move; tap to jump.
 - **Pause:** P or Escape. Click / OK / Space to resume.
 
-Low fireballs can be jumped over; falling fireballs must be dodged. Collect rainbow balls for points. You have three hearts, and your best score is saved in your browser.
+Low fireballs and poop can be jumped over; falling hazards must be dodged. Poop appears occasionally, every 7–13 seconds after its first appearance. Touching fireballs or poop costs one heart. Collect rainbow balls for points. You have three hearts, and your best score is saved in your browser.
 
 ## Run locally
 
