@@ -1,0 +1,93 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=no">
+<meta name="theme-color" content="#522b83">
+<title>Rainbow Sisters</title>
+<style>
+*{box-sizing:border-box}html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#24143c;color:white;font-family:Arial,sans-serif;touch-action:none}body{display:flex;align-items:center;justify-content:center}#stage{position:relative;width:min(100vw,177.7778vh);height:min(100vh,56.25vw);overflow:hidden;background:#bcecff}canvas{width:100%;height:100%;display:block}#hud{position:absolute;inset:3% 3% auto;display:flex;justify-content:space-between;font-size:clamp(15px,2.4vw,36px);font-weight:bold;text-shadow:0 2px 4px #402455;pointer-events:none}#hint{position:absolute;bottom:2%;width:100%;text-align:center;font-size:clamp(12px,1.5vw,24px);color:#fff;text-shadow:0 2px 4px #281a48;pointer-events:none}.overlay{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;background:#29154877}.card{width:82%;max-width:780px;padding:3% 5%;border-radius:28px;background:#fff9f3f5;color:#42265f;text-align:center;box-shadow:0 12px 70px #42265f44}h1{font-size:clamp(28px,5vw,70px);margin:0 0 12px;color:#823fa0}p{font-size:clamp(14px,1.8vw,25px);line-height:1.45;margin:10px 0}.legend{display:flex;justify-content:center;gap:22px;margin:18px 0;font-weight:bold}.orb{display:inline-block;width:25px;height:25px;border-radius:50%;vertical-align:middle;background:conic-gradient(#fa497b,#ffce51,#6ae9a1,#56baff,#b57cff,#fa497b);box-shadow:inset -3px -4px 5px #0002}.fire{background:radial-gradient(circle at 35% 35%,#fff5a0,#ff9c24 40%,#eb3b36 75%)}button{border:0;border-radius:99px;background:#8444ba;color:#fff;padding:14px 36px;font-size:clamp(18px,2.4vw,32px);font-weight:bold;cursor:pointer;box-shadow:0 5px 0 #572380;margin:10px}button:hover,button:focus-visible{background:#a44ed7;outline:4px solid #ffc852}small{display:block;font-size:clamp(11px,1.3vw,18px);line-height:1.5;color:#6b577f}.hidden{display:none!important}
+</style>
+</head>
+<body>
+<main id="stage" aria-label="Rainbow Sisters game">
+<canvas id="game" width="1280" height="720" aria-label="Two sisters holding hands collect rainbow balls and avoid fireballs. Point to move, click to jump."></canvas>
+<div id="hud"><span id="score">Rainbows: 0</span><span id="hearts">♥ ♥ ♥</span></div>
+<div id="hint">Point to move · Click / OK to jump · ← → + Space also work</div>
+<div class="overlay" id="menu"><section class="card">
+<h1 id="title">Rainbow Sisters</h1>
+<p id="message">Two sisters. Hand in hand. One magical adventure!</p>
+<div class="legend"><span><i class="orb"></i> Collect rainbows</span><span><i class="orb fire"></i> Avoid fireballs</span></div>
+<p><b>LG Magic Remote:</b> point left or right to move.<br>Click <b>OK</b> to jump over low fireballs!</p>
+<button id="play">Let's play!</button>
+<small>Keyboard: ← → or A / D to move · Space / ↑ / Enter to jump<br>Touch: drag to move · tap to jump · P to pause</small>
+</section></div>
+</main>
+<script>
+'use strict';
+(function(){
+var canvas=document.getElementById('game'),ctx=canvas.getContext('2d');
+var menu=document.getElementById('menu'),play=document.getElementById('play');
+var scoreEl=document.getElementById('score'),heartsEl=document.getElementById('hearts');
+var W=1280,H=720,GROUND=610,RAINBOW=['#ff628e','#ffa64f','#ffe26a','#6ddca5','#65bfff','#b28aff'];
+var state='menu',score=0,best=0,lives=3,time=0,spawnTimer=0,invincible=0;
+try{best=Number(localStorage.getItem('rainbow-sisters-best'))||0;}catch(e){}
+var player={x:640,y:0,vy:0},balls=[],particles=[],keys={},target=null,clock=0,last=0,walk=0;
+var touchStart=null,touchMoved=false,ignoreClickUntil=0,audio=null;
+function sound(freq,duration){if(!audio)return;try{var o=audio.createOscillator(),g=audio.createGain();o.type='sine';o.frequency.setValueAtTime(freq,audio.currentTime);g.gain.setValueAtTime(.055,audio.currentTime);g.gain.exponentialRampToValueAtTime(.001,audio.currentTime+duration);o.connect(g);g.connect(audio.destination);o.start();o.stop(audio.currentTime+duration);}catch(e){}}
+function unlockSound(){try{var AC=window.AudioContext||window.webkitAudioContext;if(!audio&&AC)audio=new AC();if(audio&&audio.state==='suspended')audio.resume().catch(function(){});}catch(e){}}
+function hud(){scoreEl.textContent='Rainbows: '+score;heartsEl.textContent=Array(lives+1).join('♥ ') + Array(4-lives).join('♡ ');}
+function start(){unlockSound();score=0;lives=3;time=0;spawnTimer=.8;invincible=0;player={x:640,y:0,vy:0};balls=[];particles=[];keys={};target=null;state='play';menu.classList.add('hidden');hud();}
+function end(){state='over';best=Math.max(best,score);try{localStorage.setItem('rainbow-sisters-best',String(best));}catch(e){}document.getElementById('title').textContent='Better together!';document.getElementById('message').textContent='You collected '+score+' rainbow'+(score===1?'':'s')+'! Best: '+best+'. Let’s try again!';play.textContent='Play again';menu.classList.remove('hidden');target=null;keys={};}
+function jump(){unlockSound();if(state==='play'&&player.y===0){player.vy=-810;sound(390,.15);}}
+function pause(){if(state==='play'){state='paused';keys={};target=null;}else if(state==='paused'){state='play';}}
+function pointerX(e){var r=canvas.getBoundingClientRect();return Math.max(90,Math.min(W-90,(e.clientX-r.left)*W/r.width));}
+canvas.addEventListener('pointermove',function(e){if(state!=='play')return;target=pointerX(e);if(e.pointerType==='touch'&&touchStart!==null&&Math.abs(e.clientX-touchStart)>12)touchMoved=true;});
+canvas.addEventListener('pointerdown',function(e){if(e.pointerType==='touch'){touchStart=e.clientX;touchMoved=false;target=pointerX(e);try{canvas.setPointerCapture(e.pointerId);}catch(err){}}});
+canvas.addEventListener('pointerup',function(e){if(e.pointerType==='touch'){if(!touchMoved)jump();touchStart=null;ignoreClickUntil=Date.now()+600;}});
+canvas.addEventListener('pointercancel',function(){touchStart=null;target=null;});
+canvas.addEventListener('click',function(){if(Date.now()<ignoreClickUntil)return;if(state==='paused')pause();else jump();});
+play.addEventListener('click',start);
+window.addEventListener('keydown',function(e){var k=e.key||({13:'Enter',32:' ',37:'ArrowLeft',38:'ArrowUp',39:'ArrowRight'}[e.keyCode]);if(['ArrowLeft','ArrowRight','ArrowUp','ArrowDown',' ','Enter','a','A','d','D','p','P','Escape'].indexOf(k)<0)return;e.preventDefault();if(k==='p'||k==='P'||k==='Escape'){if(!e.repeat)pause();return;}if(state==='menu'||state==='over'){if(k==='Enter'||k===' ')start();return;}if(state==='paused'){if(k==='Enter'||k===' ')pause();return;}keys[k]=true;if(k==='ArrowLeft'||k==='ArrowRight'||k.toLowerCase()==='a'||k.toLowerCase()==='d')target=null;if(!e.repeat&&(k===' '||k==='ArrowUp'||k==='Enter'))jump();});
+window.addEventListener('keyup',function(e){keys[e.key]=false;});
+window.addEventListener('blur',function(){if(state==='play')pause();});
+document.addEventListener('visibilitychange',function(){if(document.hidden&&state==='play')pause();});
+function burst(x,y,good){for(var i=0;i<20;i++)particles.push({x:x,y:y,vx:(Math.random()-.5)*310,vy:(Math.random()-.7)*310,t:.7,max:.7,color:good?RAINBOW[i%6]:['#ffb847','#ff6456','#fff0a0'][i%3]});}
+function spawn(){var speed=180+Math.min(time*2.2,170),good=Math.random()<.58,side=Math.random()<.5?-1:1,low=!good&&Math.random()<.6;var b={good:good,r:good?22:25,phase:Math.random()*6.28,low:low};if(low){b.x=side<0?-50:W+50;b.y=GROUND-26;b.vx=-side*speed;b.vy=0;}else{b.x=100+Math.random()*(W-200);b.y=-40;b.vx=(Math.random()-.5)*65;b.vy=speed*(good?.75:1);}balls.push(b);spawnTimer=Math.max(.56,1.05-time*.004)+Math.random()*.32;}
+function update(dt){time+=dt;invincible=Math.max(0,invincible-dt);var oldX=player.x,dir=(keys.ArrowRight||keys.d||keys.D?1:0)-(keys.ArrowLeft||keys.a||keys.A?1:0);if(dir)player.x+=dir*440*dt;else if(target!==null){var delta=target-player.x;player.x+=Math.sign(delta)*Math.min(Math.abs(delta),560*dt);}player.x=Math.max(90,Math.min(W-90,player.x));walk+=Math.abs(player.x-oldX)*.045;
+player.vy+=2050*dt;player.y+=player.vy*dt;if(player.y>0){player.y=0;player.vy=0;}
+spawnTimer-=dt;if(spawnTimer<=0)spawn();
+for(var i=balls.length-1;i>=0;i--){var b=balls[i];b.x+=b.vx*dt;b.y+=b.vy*dt;var hit=false;for(var j=-1;j<=1;j+=2){var cx=player.x+j*39,top=GROUND+player.y-112,bottom=GROUND+player.y;var nearX=Math.max(cx-22,Math.min(b.x,cx+22)),nearY=Math.max(top,Math.min(b.y,bottom));if(Math.hypot(b.x-nearX,b.y-nearY)<b.r){hit=true;break;}}
+if(hit&&(b.good||invincible===0)){burst(b.x,b.y,b.good);balls.splice(i,1);if(b.good){score++;sound(600+(score%6)*90,.17);}else{lives--;invincible=1.65;sound(130,.25);}hud();if(lives===0){end();break;}}
+else if(b.y>H+70||b.x< -100||b.x>W+100)balls.splice(i,1);}
+for(var p=particles.length-1;p>=0;p--){var a=particles[p];a.x+=a.vx*dt;a.y+=a.vy*dt;a.vy+=390*dt;a.t-=dt;if(a.t<=0)particles.splice(p,1);}}
+function ellipse(x,y,rx,ry,color){ctx.fillStyle=color;ctx.beginPath();ctx.ellipse(x,y,rx,ry,0,0,Math.PI*2);ctx.fill();}
+function line(x1,y1,x2,y2,color,width){ctx.strokeStyle=color;ctx.lineWidth=width;ctx.lineCap='round';ctx.beginPath();ctx.moveTo(x1,y1);ctx.lineTo(x2,y2);ctx.stroke();}
+function cloud(x,y,s){ellipse(x,y,55*s,20*s,'#ffffffaa');ellipse(x-23*s,y-12*s,25*s,24*s,'#ffffffaa');ellipse(x+16*s,y-20*s,32*s,28*s,'#ffffffaa');}
+function girl(x,y,color,hair,phase){var step=player.y<0?-.5:Math.sin(walk+phase)*.7;
+// Shoes, legs, dress, arms, hair and a smiling face.
+line(x-9,y-30,x-13+step*13,y-5,'#eeb591',10);line(x+9,y-30,x+13-step*13,y-5,'#eeb591',10);ellipse(x-16+step*13,y-4,12,6,'#654688');ellipse(x+16-step*13,y-4,12,6,'#654688');
+ctx.fillStyle=color;ctx.beginPath();ctx.moveTo(x-15,y-77);ctx.lineTo(x+15,y-77);ctx.lineTo(x+25,y-28);ctx.quadraticCurveTo(x,y-20,x-25,y-28);ctx.closePath();ctx.fill();ellipse(x,y-49,4,4,'#fff9');
+ellipse(x,y-94,26,28,hair);ellipse(x-24,y-85,10,19,hair);ellipse(x+24,y-85,10,19,hair);ellipse(x,y-94,20,22,'#f1bc98');
+ctx.fillStyle=hair;ctx.beginPath();ctx.arc(x,y-101,21,Math.PI,Math.PI*2);ctx.quadraticCurveTo(x+2,y-87,x-17,y-97);ctx.fill();
+ellipse(x-7,y-94,2,2.8,'#412b37');ellipse(x+7,y-94,2,2.8,'#412b37');ellipse(x-13,y-86,4,2.3,'#f39091');ellipse(x+13,y-86,4,2.3,'#f39091');ctx.strokeStyle='#a75761';ctx.lineWidth=2;ctx.beginPath();ctx.arc(x,y-89,6,.2,Math.PI-.2);ctx.stroke();
+ctx.fillStyle=color;ctx.beginPath();ctx.moveTo(x-20,y-115);ctx.lineTo(x-5,y-109);ctx.lineTo(x-20,y-103);ctx.closePath();ctx.fill();}
+function drawSisters(){var y=GROUND+player.y,x=player.x;ellipse(x,GROUND+3,85+player.y*.06,10,'#426b6240');ctx.save();if(invincible>0&&Math.floor(invincible*10)%2)ctx.globalAlpha=.4;
+girl(x-39,y,'#b779e9','#79442c',0);girl(x+39,y,'#f576a2','#c18b43',.8);
+// Their inner hands stay joined even during a jump.
+line(x-22,y-67,x,y-54,'#f1bc98',9);line(x,y-54,x+22,y-67,'#f1bc98',9);ellipse(x,y-54,6,6,'#f1bc98');line(x-57,y-67,x-72,y-48,'#f1bc98',9);line(x+57,y-67,x+72,y-48,'#f1bc98',9);
+ctx.restore();}
+function drawBall(b){ctx.save();ctx.translate(b.x,b.y);if(b.good){ctx.shadowColor='#fff';ctx.shadowBlur=15;ctx.rotate(clock*.8+b.phase);for(var i=0;i<6;i++){ctx.beginPath();ctx.moveTo(0,0);ctx.arc(0,0,b.r,i*Math.PI/3,(i+1)*Math.PI/3+.015);ctx.closePath();ctx.fillStyle=RAINBOW[i];ctx.fill();}ctx.shadowBlur=0;ellipse(-7,-8,6,4,'#ffffffaa');ctx.strokeStyle='#fff9';ctx.lineWidth=2;ctx.beginPath();ctx.arc(0,0,b.r,0,Math.PI*2);ctx.stroke();}else{ctx.shadowColor='#ff6339';ctx.shadowBlur=22;ctx.fillStyle='#ff8239';ctx.beginPath();ctx.moveTo(-20,5);ctx.quadraticCurveTo(-31,-22,-9,-41);ctx.lineTo(-4,-24);ctx.lineTo(9,-48-Math.sin(clock*12+b.phase)*7);ctx.quadraticCurveTo(35,-7,22,12);ctx.fill();var grad=ctx.createRadialGradient(-7,-7,2,0,0,b.r);grad.addColorStop(0,'#fff2a1');grad.addColorStop(.45,'#ffb539');grad.addColorStop(1,'#ed4a38');ellipse(0,0,b.r,b.r,grad);ctx.shadowBlur=0;ellipse(-7,-5,2.5,3,'#8e372f');ellipse(7,-5,2.5,3,'#8e372f');line(-10,-13,-4,-10,'#8e372f',2);line(10,-13,4,-10,'#8e372f',2);}ctx.restore();}
+function draw(){var sky=ctx.createLinearGradient(0,0,0,H);sky.addColorStop(0,'#acdfff');sky.addColorStop(1,'#fff3db');ctx.fillStyle=sky;ctx.fillRect(0,0,W,H);
+// A soft rainbow and drifting clouds over the meadow.
+ctx.save();ctx.globalAlpha=.28;for(var r=0;r<6;r++){ctx.strokeStyle=RAINBOW[r];ctx.lineWidth=17;ctx.beginPath();ctx.arc(900,385,275-r*17,Math.PI,Math.PI*2);ctx.stroke();}ctx.restore();ellipse(155,122,48,48,'#ffe9a1');cloud(330+Math.sin(clock*.04)*30,137,1.3);cloud(1080,180,1.1);cloud(615,75,.8);
+ellipse(190,617,520,160,'#b3dca7');ellipse(1060,620,560,135,'#96cc9e');ctx.fillStyle='#80b980';ctx.fillRect(0,GROUND,W,H-GROUND);ctx.fillStyle='#add58b';ctx.fillRect(0,GROUND,W,8);
+for(var f=0;f<27;f++){var fx=(f*151+33)%W,fy=GROUND+28+(f*37)%65;line(fx,fy,fx,fy+9,'#57975f',2);ellipse(fx,fy,4,4,['#ffdb8d','#f6a8c9','#d5b8f1'][f%3]);}
+for(var b=0;b<balls.length;b++)drawBall(balls[b]);drawSisters();
+for(var i=0;i<particles.length;i++){var p=particles[i];ctx.globalAlpha=p.t/p.max;ellipse(p.x,p.y,5,5,p.color);}ctx.globalAlpha=1;
+if(state==='paused'){ctx.fillStyle='#29154899';ctx.fillRect(0,0,W,H);ctx.fillStyle='white';ctx.textAlign='center';ctx.font='bold 64px Arial';ctx.fillText('Taking a little break',W/2,320);ctx.font='28px Arial';ctx.fillText('Click / OK / Space to continue',W/2,380);}}
+function frame(ts){var dt=Math.min((ts-last)/1000||0,.035);last=ts;clock+=dt;if(state==='play')update(dt);draw();requestAnimationFrame(frame);}hud();requestAnimationFrame(frame);
+})();
+</script>
+</body>
+</html>
